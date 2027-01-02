@@ -603,6 +603,10 @@ fn find_defender_cli() -> Option<PathBuf> {
     None
 }
 
+pub fn is_defender_cli_available() -> bool {
+    find_defender_cli().is_some()
+}
+
 pub fn scan_path_with_defender(target: &Path) -> Result<String, AppError> {
     let mp = find_defender_cli().ok_or_else(|| {
         AppError::Validation(
@@ -707,18 +711,94 @@ fn resolve_staged_installer_exe(
     }
 }
 
-fn extract_zip_to_staging(src_zip: &Path, staging_dir: &Path) -> Result<(), AppError> {
+fn short_installer_dir_key(id: &str) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(id.as_bytes());
+    let hex_str = hex::encode(hasher.finalize());
+    hex_str[..8].to_string()
+}
+
+fn strip_staged_prefix(
+    specified_rel: Option<&str>,
+    stripped_root: Option<&str>,
+) -> Option<String> {
+    let raw = specified_rel?.trim();
+    if raw.is_empty() {
+        return None;
+    }
+    let norm = raw.replace('\\', "/");
+    let norm = norm.trim_start_matches("./");
+    if let Some(root) = stripped_root {
+        let prefix = format!("{root}/");
+        if norm.len() > prefix.len()
+            && norm[..prefix.len()].eq_ignore_ascii_case(&prefix)
+        {
+            return Some(norm[prefix.len()..].to_string());
+        }
+    }
+    Some(norm.to_string())
+}
+
+/// Extracts an installer ZIP archive into `staging_dir`.
+///
+/// When every file in the ZIP lives under a single common top-level wrapper folder
+/// (for example `Ni.no.Kuni...v2026.11.22.1/Ni.no.Kuni...exe`), strips that redundant
+/// wrapper folder during staging to stay well under Windows' 260-character `MAX_PATH`
+/// limit, and returns `Ok(Some(wrapper_name))` so `installerExe` can be resolved cleanly.
+fn extract_zip_to_staging(src_zip: &Path, staging_dir: &Path) -> Result<Option<String>, AppError> {
     std::fs::create_dir_all(staging_dir)?;
     let f = File::open(src_zip)?;
     let mut archive = zip::ZipArchive::new(f)?;
+
+    let mut common_root: Option<String> = None;
+    let mut can_strip_root = true;
+    let mut saw_file = false;
+
     for i in 0..archive.len() {
         let entry = archive.by_index(i)?;
-        let _ = safe_rel_path(entry.name())?;
+        let rel = safe_rel_path(entry.name())?;
+        if entry.is_dir() || rel.as_os_str().is_empty() {
+            continue;
+        }
+        saw_file = true;
+        let comps: Vec<String> = rel
+            .components()
+            .filter_map(|c| match c {
+                Component::Normal(os) => Some(os.to_string_lossy().to_string()),
+                _ => None,
+            })
+            .collect();
+        if comps.len() < 2 {
+            can_strip_root = false;
+        } else if let Some(ref existing) = common_root {
+            if !existing.eq_ignore_ascii_case(&comps[0]) {
+                can_strip_root = false;
+            }
+        } else {
+            common_root = Some(comps[0].clone());
+        }
     }
+
+    let stripped_root = if saw_file && can_strip_root {
+        common_root
+    } else {
+        None
+    };
+
     for i in 0..archive.len() {
         let mut entry = archive.by_index(i)?;
         let rel = safe_rel_path(entry.name())?;
-        let target = staging_dir.join(&rel);
+        let effective_rel: PathBuf = if stripped_root.is_some() {
+            let mut comps = rel.components();
+            let _ = comps.next();
+            comps.as_path().to_path_buf()
+        } else {
+            rel
+        };
+        if effective_rel.as_os_str().is_empty() {
+            continue;
+        }
+        let target = staging_dir.join(&effective_rel);
         if entry.is_dir() {
             std::fs::create_dir_all(&target)?;
         } else {
@@ -729,7 +809,7 @@ fn extract_zip_to_staging(src_zip: &Path, staging_dir: &Path) -> Result<(), AppE
             std::io::copy(&mut entry, &mut out)?;
         }
     }
-    Ok(())
+    Ok(stripped_root)
 }
 
 #[derive(Debug, Default, Clone)]
@@ -1470,19 +1550,11 @@ pub fn run_arabic_installer_from_catalog_with_progress(
         ));
     }
 
-    let safe_key: String = entry
-        .id
-        .chars()
-        .map(|c| {
-            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
-                c
-            } else {
-                '_'
-            }
-        })
-        .collect();
-    let work_dir = cache_dir.join("arabic_installers").join(&safe_key);
-    let staged_dir = work_dir.join("staged");
+    // Use compact deterministic folder names (`ai/<8-hex>/s`) and a short download filename
+    // so long upstream launcher paths stay well under Windows' 260-character MAX_PATH limit.
+    let short_key = short_installer_dir_key(&entry.id);
+    let work_dir = cache_dir.join("ai").join(&short_key);
+    let staged_dir = work_dir.join("s");
     let _ = std::fs::remove_dir_all(&staged_dir);
     std::fs::create_dir_all(&work_dir)?;
 
@@ -1492,14 +1564,19 @@ pub fn run_arabic_installer_from_catalog_with_progress(
         .next()
         .filter(|s| !s.is_empty() && !s.contains('?'))
         .map(|s| s.to_string())
-        .unwrap_or_else(|| format!("{safe_key}.zip"));
+        .unwrap_or_else(|| format!("{short_key}.zip"));
     let safe_dl_name = safe_rel_path(&dl_name)?;
-    let dl_path = work_dir.join(&safe_dl_name);
+    let dl_lower = dl_name.to_ascii_lowercase();
+    let compact_dl_name = if dl_lower.ends_with(".exe") {
+        "pkg.exe"
+    } else {
+        "pkg.zip"
+    };
+    let dl_path = work_dir.join(compact_dl_name);
 
     download_patch_file_with_progress(&entry.download_url, &dl_path, &entry.name, on_progress)?;
 
     // Stage into isolated temp directory (never into game folder)
-    let dl_lower = dl_name.to_ascii_lowercase();
 
     // Security gate 2: verify installer SHA-256 before extracting anything to disk.
     // For ZIP packages with `installerExeSha256`, verifies the inner `.exe` in memory so upstream
@@ -1548,13 +1625,13 @@ pub fn run_arabic_installer_from_catalog_with_progress(
         }
     }
 
-    let stage_res = if dl_lower.ends_with(".exe") {
+    let stage_res: Result<Option<String>, AppError> = if dl_lower.ends_with(".exe") {
         std::fs::create_dir_all(&staged_dir)
             .map_err(AppError::Io)
             .and_then(|_| {
                 let target = staged_dir.join(&safe_dl_name);
                 std::fs::copy(&dl_path, &target)?;
-                Ok(())
+                Ok(None)
             })
     } else if dl_lower.ends_with(".zip") {
         extract_zip_to_staging(&dl_path, &staged_dir)
@@ -1564,19 +1641,25 @@ pub fn run_arabic_installer_from_catalog_with_progress(
         )))
     };
     let _ = std::fs::remove_file(&dl_path);
-    if let Err(e) = stage_res {
-        let _ = std::fs::remove_dir_all(&staged_dir);
-        return Err(e);
-    }
-
-    // Resolve the exact .exe to launch
-    let exe_path = match resolve_staged_installer_exe(&staged_dir, entry.installer_exe.as_deref()) {
-        Ok(p) => p,
+    let stripped_root = match stage_res {
+        Ok(root) => root,
         Err(e) => {
             let _ = std::fs::remove_dir_all(&staged_dir);
             return Err(e);
         }
     };
+
+    // Resolve the exact .exe to launch (accounting for any stripped single wrapper folder)
+    let effective_installer_exe =
+        strip_staged_prefix(entry.installer_exe.as_deref(), stripped_root.as_deref());
+    let exe_path =
+        match resolve_staged_installer_exe(&staged_dir, effective_installer_exe.as_deref()) {
+            Ok(p) => p,
+            Err(e) => {
+                let _ = std::fs::remove_dir_all(&staged_dir);
+                return Err(e);
+            }
+        };
 
     // Security gate 3: optional pinned SHA-256 of the inner .exe itself
     let actual_exe_sha = match sha256_file(&exe_path) {
@@ -2019,6 +2102,40 @@ mod tests {
         if find_defender_cli().is_some() {
             assert_eq!(scan_path_with_defender(&staged).unwrap(), "clean");
         }
+    }
+
+    #[test]
+    fn extract_zip_to_staging_strips_long_single_root_folder_to_avoid_max_path() {
+        use std::io::Write;
+        let tmp = tempdir().unwrap();
+        let zip_path = tmp.path().join("long_asmar.zip");
+        let wrapper = "Ni.no.Kuni.Wrath.of.the.White.Witch.Remastered.-.Asmar.Arabic.Launcher.v2026.11.22.1";
+        let exe_name = format!("{wrapper}.exe");
+        let rel_in_zip = format!("{wrapper}/{exe_name}");
+
+        {
+            let file = File::create(&zip_path).unwrap();
+            let mut zw = zip::ZipWriter::new(file);
+            let opts = zip::write::SimpleFileOptions::default();
+            zw.start_file(&rel_in_zip, opts).unwrap();
+            zw.write_all(b"FAKE_ASMAR_LAUNCHER_EXE").unwrap();
+            zw.start_file(format!("{wrapper}/data.bin"), opts).unwrap();
+            zw.write_all(b"DATA").unwrap();
+            zw.finish().unwrap();
+        }
+
+        let short_key = short_installer_dir_key("ni-no-kuni-wrath-of-the-white-witch-remastered");
+        assert_eq!(short_key.len(), 8);
+        let staged = tmp.path().join("ai").join(&short_key).join("s");
+        let stripped = extract_zip_to_staging(&zip_path, &staged).unwrap();
+        assert_eq!(stripped.as_deref(), Some(wrapper));
+
+        let eff = strip_staged_prefix(Some(&rel_in_zip), stripped.as_deref());
+        assert_eq!(eff.as_deref(), Some(exe_name.as_str()));
+
+        let resolved = resolve_staged_installer_exe(&staged, eff.as_deref()).unwrap();
+        assert_eq!(resolved, staged.join(&exe_name));
+        assert!(staged.join("data.bin").is_file());
     }
 
     #[test]

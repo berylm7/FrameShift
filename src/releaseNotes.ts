@@ -16,6 +16,35 @@ export interface ReleaseNoteEntry {
  */
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: "1.7.0",
+    items: [
+      {
+        titleAr: "إعادة تصميم شاملة وهادئة للواجهة مع شريط جانبي وقائمة إعدادات متكاملة",
+        detailAr:
+          "استبدال الشريط العلوي بشريط جانبي منظم يضم عدادات الأقسام وحالة كرت الشاشة، مع إضافة صفحة إعدادات كاملة بـ 5 أقسام (المظهر العام، المكتبة والمسح، النظام والمحركات، التخزين والنسخ، والتحديثات) تشمل وضع OLED الأسود واللون التمييزي وتنظيف الكاش المؤقت مع الحفاظ على جميع النسخ الاحتياطية",
+        titleEn: "Calm monochrome desktop UI redesign with Sidebar rail & full 5-tab Settings",
+        detailEn:
+          "Replaced the top header with an organized sidebar rail showing section counts and GPU status, plus a complete 5-tab Settings section (Appearance & General, Library & Scan, System & Engines, Storage & Backups, Updates & About) featuring OLED dark mode, GPU-adaptive accents, and safe transient cache cleanup",
+      },
+      {
+        titleAr: "توحيد وتهدئة التنبيهات وصفحة تفاصيل اللعبة وشارات المكتبة وفلاتر التعريب",
+        detailAr:
+          "إعادة تصميم جميع التنبيهات وصفحة اللعبة الداخلية وتبويبات Frame Gen و OptiScaler و DLSS Swapper بأسلوب نظيف ومريح للعين، مع إضافة شارات حالة واضحة على بطاقات الألعاب وزر تشغيل سريع وفلاتر المتجر والترتيب، وفلاتر المترجم ونوع الحزمة في قسم تعريب الألعاب",
+        titleEn: "Refined calm alerts, Game Detail tabs, Library status badges & Arabic catalog filters",
+        detailEn:
+          "Redesigned notices and Game Detail screens (Frame Gen, OptiScaler, DLSS Swapper) with crisp headers, flat hairline rows, and custom toggle switches, added clean technical status badges, quick-launch, and Store/Sort filters to the Library, plus Translator and Package Type filters in Arabic Patches",
+      },
+      {
+        titleAr: "إصلاح حد طول المسارات الطويلة في ويندوز (MAX_PATH) لمثبّتات التعريب",
+        detailAr:
+          "تقصير مسار التجهيز المؤقت لمثبّتات التعريب وإزالة المجلد المغلّف الزائد داخل ملفات ZIP تلقائياً لضمان تثبيت جميع ألعاب الكتالوج ذات الأسماء الطويلة بدون أي خطأ في مسارات ويندوز",
+        titleEn: "Fixed Windows 260-char MAX_PATH errors for long Arabic patch installers",
+        detailEn:
+          "Compacted temporary installer staging paths and automatically stripped redundant single wrapper directories inside ZIP archives so long-named catalog entries extract and launch cleanly on Windows",
+      },
+    ],
+  },
+  {
     version: "1.6.6",
     items: [
       {

@@ -53,7 +53,7 @@ use crate::models::{
     ManifestDllRecord, MfgUnlockerGameStatus, MfgUnlockerPackageInfo, ModCatalogGame,
     OptiScalerConfig, OptiScalerGameStatus, OptiScalerPackageInfo, PackageCapabilities,
     PackageInfo, ResolvedSavePath, RestoreAllSummary, SaveFileCatalog, SaveFileManifest,
-    SwappableDllKind, SystemReadiness,
+    StorageInfo, SwappableDllKind, SystemReadiness,
 };
 use crate::save_files::{
     download_and_verify_catalog_save_with_progress, export_save_folder_to_zip,
@@ -1583,6 +1583,86 @@ fn restore_all_games_cmd(
         restored_dlls,
         skipped,
     })
+}
+
+fn dir_size_bytes(path: &Path) -> u64 {
+    if !path.exists() {
+        return 0;
+    }
+    walkdir::WalkDir::new(path)
+        .into_iter()
+        .flatten()
+        .filter(|e| e.file_type().is_file())
+        .filter_map(|e| e.metadata().ok())
+        .map(|m| m.len())
+        .sum()
+}
+
+fn compute_storage_info(data_dir: &Path) -> StorageInfo {
+    let backups_bytes = dir_size_bytes(&data_dir.join("backups"));
+    let cache_bytes = dir_size_bytes(&data_dir.join("cache"))
+        + dir_size_bytes(&data_dir.join("dlss_cache"));
+    StorageInfo {
+        data_dir: data_dir.to_string_lossy().to_string(),
+        backups_bytes,
+        cache_bytes,
+        defender_available: arabic_patches::is_defender_cli_available(),
+    }
+}
+
+fn clear_transient_cache(data_dir: &Path) {
+    let cache_root = data_dir.join("cache");
+    for sub in [
+        "ai",
+        "arabic_installers",
+        "arabic_dl",
+        "save_dl",
+        "mod_dl",
+        "app_update",
+        "artwork",
+    ] {
+        let p = cache_root.join(sub);
+        if p.exists() {
+            let _ = std::fs::remove_dir_all(&p);
+        }
+    }
+    let dlss_cache = data_dir.join("dlss_cache");
+    if dlss_cache.exists() {
+        let _ = std::fs::remove_dir_all(&dlss_cache);
+    }
+}
+
+#[tauri::command]
+async fn get_storage_info_cmd(
+    ctx: State<'_, Mutex<ManagerContext>>,
+) -> Result<StorageInfo, AppError> {
+    let data_dir = {
+        let guard = ctx
+            .lock()
+            .map_err(|_| AppError::Validation("State lock poisoned".into()))?;
+        guard.data_dir.clone()
+    };
+    tauri::async_runtime::spawn_blocking(move || compute_storage_info(&data_dir))
+        .await
+        .map_err(|e| AppError::Validation(format!("Storage info task failed: {e}")))
+}
+
+#[tauri::command]
+async fn clear_app_cache_cmd(
+    ctx: State<'_, Mutex<ManagerContext>>,
+) -> Result<StorageInfo, AppError> {
+    let data_dir = {
+        let guard = ctx
+            .lock()
+            .map_err(|_| AppError::Validation("State lock poisoned".into()))?;
+        guard.data_dir.clone()
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        clear_transient_cache(&data_dir);
+        compute_storage_info(&data_dir)
+    })
+    .await
+    .map_err(|e| AppError::Validation(format!("Clear cache task failed: {e}")))
 }
 
 #[tauri::command]
@@ -3532,6 +3612,8 @@ pub fn run() {
             get_game_dlss_mfg_override_cmd,
             set_game_dlss_mfg_override_cmd,
             restore_all_games_cmd,
+            get_storage_info_cmd,
+            clear_app_cache_cmd,
             get_dlss_manifest,
             scan_game_dlss_dlls,
             swap_game_dlss_cmd,
@@ -3596,5 +3678,31 @@ mod launch_tests {
                 work_dir: tmp.path().join("IndieGame"),
             }
         );
+    }
+
+    #[test]
+    fn clear_transient_cache_preserves_backups_and_state() {
+        let tmp = tempdir().unwrap();
+        let backups = tmp.path().join("backups").join("game-1");
+        let ai_cache = tmp.path().join("cache").join("ai").join("abcd1234");
+        let dlss_cache = tmp.path().join("dlss_cache");
+        std::fs::create_dir_all(&backups).unwrap();
+        std::fs::create_dir_all(&ai_cache).unwrap();
+        std::fs::create_dir_all(&dlss_cache).unwrap();
+        std::fs::write(backups.join("orig.dll"), vec![1u8; 1024]).unwrap();
+        std::fs::write(tmp.path().join("state.json"), b"{}").unwrap();
+        std::fs::write(ai_cache.join("pkg.zip"), vec![2u8; 2048]).unwrap();
+        std::fs::write(dlss_cache.join("dlss.zip"), vec![3u8; 512]).unwrap();
+
+        let before = compute_storage_info(tmp.path());
+        assert_eq!(before.backups_bytes, 1024);
+        assert_eq!(before.cache_bytes, 2560);
+
+        clear_transient_cache(tmp.path());
+        let after = compute_storage_info(tmp.path());
+        assert_eq!(after.backups_bytes, 1024);
+        assert_eq!(after.cache_bytes, 0);
+        assert!(backups.join("orig.dll").is_file());
+        assert!(tmp.path().join("state.json").is_file());
     }
 }

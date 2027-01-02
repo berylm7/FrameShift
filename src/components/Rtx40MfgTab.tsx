@@ -296,14 +296,14 @@ export function Rtx40MfgTab({
       </div>
 
       {/* Side Action & Summary Rail (single primary action, matching EzzFrame chrome) */}
-      <aside className="rounded-xl bg-[#1a1a1c] border border-white/[0.08] p-5 space-y-5 lg:sticky lg:top-6">
-        <div className="space-y-3">
+      <aside className="rounded-[11px] bg-[var(--bg-surface)] border border-white/[0.075] p-[18px] space-y-4 lg:sticky lg:top-6">
+        <div className="space-y-2.5">
           {!isInstalled || proxyChanged ? (
             <button
               type="button"
               disabled={busy !== null || !status}
               onClick={onInstall}
-              className="w-full h-11 rounded-xl bg-[#76b900] hover:bg-[#85cf00] disabled:opacity-45 text-[#0c1106] font-semibold text-[15px] transition-colors cursor-pointer"
+              className="w-full h-10 rounded-lg bg-[#e2e2e6] hover:bg-white disabled:opacity-45 text-[#121214] font-semibold text-[13.5px] transition-colors cursor-pointer"
             >
               {busy === "mfgInstall"
                 ? t.installing
@@ -316,9 +316,9 @@ export function Rtx40MfgTab({
               type="button"
               disabled={busy !== null}
               onClick={onLaunchGame}
-              className="w-full h-11 rounded-xl bg-[#ededed] hover:bg-white disabled:opacity-45 text-[#141415] font-semibold text-[15px] flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              className="w-full h-10 rounded-lg bg-[#e2e2e6] hover:bg-white disabled:opacity-45 text-[#121214] font-semibold text-[13.5px] flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
-              <Play className="w-4 h-4" strokeWidth={1.75} />
+              <Play className="w-3.5 h-3.5" strokeWidth={1.9} />
               <span>{t.launchGame}</span>
             </button>
           )}

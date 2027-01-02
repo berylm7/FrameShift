@@ -1,6 +1,6 @@
 [package]
 name = "ezzframe"
-version = "1.6.6"
+version = "1.7.0"
 description = "EzzFrame — DLSS Frame Generation, AMD FSR 4 (OptiScaler), DLSS Swapper, Arabic Patches & Save Files for PC"
 authors = ["berylm7"]
 license = "MIT"

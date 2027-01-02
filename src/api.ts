@@ -33,6 +33,7 @@ import type {
   RestoreAllSummary,
   SaveFileCatalog,
   SaveFileManifest,
+  StorageInfo,
   SwappableDllKind,
 } from "./types";
 
@@ -215,6 +216,8 @@ export const api = {
       mode,
     }),
   restoreAllGames: () => invoke<RestoreAllSummary>("restore_all_games_cmd"),
+  getStorageInfo: () => invoke<StorageInfo>("get_storage_info_cmd"),
+  clearAppCache: () => invoke<StorageInfo>("clear_app_cache_cmd"),
 
   pickFolder: async (title: string): Promise<string | null> => {
     const selected = await open({ directory: true, multiple: false, title });

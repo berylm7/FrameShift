@@ -82,7 +82,6 @@ export function DlssSwapperTab({
     {}
   );
 
-  // Auto-select latest official version for each detected DLL copy (and re-validate on manifest refresh)
   useEffect(() => {
     if (!manifest) return;
     setSelectedByPath((prev) => {
@@ -108,49 +107,19 @@ export function DlssSwapperTab({
   }, {});
 
   return (
-    <div className="space-y-6">
-      {/* Header row */}
-      <div className="flex items-start justify-between gap-4 flex-wrap">
-        <div className="space-y-1.5 max-w-2xl">
-          <h2 className="text-[18px] font-medium text-[#ededed]">
-            {t.swapperTitle}
-          </h2>
-          <p className="text-[14px] text-[#a1a1a6] leading-[1.65]">
-            {t.swapperSubtitle}
-          </p>
-          <p className="text-[13px] text-[#7e7e85] leading-[1.65]">
-            {t.swapperBenefitNote}
-          </p>
-        </div>
-
-        <button
-          type="button"
-          disabled={loadingManifest}
-          onClick={onRefreshManifest}
-          className="h-9 px-3.5 rounded-lg bg-[#1a1a1c] hover:bg-[#222225] border border-white/[0.1] text-[13px] font-medium text-[#ededed] flex items-center gap-2 transition-colors cursor-pointer disabled:opacity-50 shrink-0"
-        >
-          <RefreshCw
-            className={`w-3.5 h-3.5 text-[#a1a1a6] ${
-              loadingManifest ? "animate-spin" : ""
-            }`}
-            strokeWidth={1.6}
-          />
-          <span>{t.swapperRefreshList}</span>
-        </button>
-      </div>
-
-      {/* DLSS 4 NVIDIA Driver Model Preset Override (shown on NVIDIA GPUs) */}
+    <div className="space-y-5">
+      {/* Calm DLSS 4 NVIDIA Driver Preset Row */}
       {dlssPreset?.supported && (
-        <section className="rounded-xl bg-[#1a1a1c] border border-white/[0.08] p-4 space-y-3">
-          <div className="space-y-0.5">
-            <div className="text-[14px] font-medium text-[#ededed]">
+        <section className="pb-5 border-b border-white/[0.075] flex items-center justify-between gap-5 flex-wrap">
+          <div className="space-y-0.5 max-w-xl">
+            <div className="text-[14.5px] font-medium text-[#ededee]">
               {t.dlss4PresetTitle}
             </div>
-            <p className="text-[13px] text-[#a1a1a6]">
+            <p className="text-[12.5px] text-[#71717a] leading-[1.6]">
               {t.dlss4PresetSubtitle}
             </p>
           </div>
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="inline-flex bg-[var(--bg-rail)] border border-white/[0.075] rounded-lg p-[3px] gap-[3px] flex-wrap">
             {(
               [
                 ["default", t.dlss4PresetDefault],
@@ -167,10 +136,10 @@ export function DlssSwapperTab({
                   type="button"
                   disabled={savingPreset}
                   onClick={() => onChangeDlssPreset(value)}
-                  className={`h-8 px-3 rounded-lg border text-[13px] transition-colors cursor-pointer disabled:opacity-50 ${
+                  className={`h-[30px] px-3 rounded-md text-[12.5px] transition-colors cursor-pointer disabled:opacity-45 ${
                     active
-                      ? "bg-[#2a2a2e] border-white/[0.18] text-[#ededed] font-medium"
-                      : "bg-[#141415] border-white/[0.08] text-[#a1a1a6] hover:text-[#ededed] hover:border-white/[0.18]"
+                      ? "bg-[var(--bg-raised)] border border-white/[0.14] text-[#ededee] font-medium"
+                      : "border border-transparent text-[#9c9ca5] hover:text-[#ededee]"
                   }`}
                 >
                   {label}
@@ -181,17 +150,39 @@ export function DlssSwapperTab({
         </section>
       )}
 
+      {/* Detected Libraries Header */}
+      <div className="flex items-center justify-between gap-4 flex-wrap">
+        <div className="space-y-0.5">
+          <div className="text-[13px] font-medium text-[#9c9ca5]">
+            {t.swapperTitle}
+          </div>
+          <p className="text-[12.5px] text-[#6c6c75]">{t.swapperBenefitNote}</p>
+        </div>
+
+        <button
+          type="button"
+          disabled={loadingManifest}
+          onClick={onRefreshManifest}
+          className="h-8 px-3 rounded-lg bg-transparent hover:bg-white/[0.04] border border-white/[0.12] text-[12.5px] font-medium text-[#9c9ca5] hover:text-[#ededee] inline-flex items-center gap-2 transition-colors cursor-pointer disabled:opacity-50 shrink-0"
+        >
+          <RefreshCw
+            className={`w-3.5 h-3.5 ${loadingManifest ? "animate-spin" : ""}`}
+            strokeWidth={1.6}
+          />
+          <span>{t.swapperRefreshList}</span>
+        </button>
+      </div>
+
       {loadingManifest && !manifest ? (
-        <div className="py-12 text-[14px] text-[#a1a1a6]">
+        <div className="py-12 text-[14px] text-[#9c9ca5]">
           {t.swapperLoadingManifest}...
         </div>
       ) : dlls.length === 0 ? (
-        <div className="py-12 border-t border-white/[0.08] text-[14px] text-[#a1a1a6]">
+        <div className="py-12 border-t border-white/[0.075] text-[14px] text-[#9c9ca5]">
           {t.swapperNoDllsFound}
         </div>
       ) : (
-        /* Clean hairline-separated list (no uniform boxed grid) */
-        <div className="divide-y divide-white/[0.08] border-y border-white/[0.08]">
+        <div className="divide-y divide-white/[0.075] border-y border-white/[0.075]">
           {dlls.map((dll) => {
             const options = recordsForKind(manifest, dll.kind);
             const selectedKey = selectedByPath[dll.path] ?? "";
@@ -213,103 +204,114 @@ export function DlssSwapperTab({
             const hasMultipleOfKind = (kindCounts[dll.kind] ?? 0) > 1;
 
             return (
-              <div key={dll.path} className="py-5 space-y-3">
+              <div key={dll.path} className="py-4 space-y-3">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div className="space-y-1 min-w-0">
-                  <div className="flex items-center gap-2.5 flex-wrap">
-                    <span className="text-[15px] font-medium text-[#ededed]">
-                      {t.swapperKindLabels[dll.kind] ?? dll.filename}
-                    </span>
-                    <bdi
-                      dir="ltr"
-                      className="font-mono-data text-[12px] text-[#7e7e85]"
-                    >
-                      {hasMultipleOfKind
-                        ? formatRelativeDllPath(dll.path, gameRoot)
-                        : dll.filename}
-                    </bdi>
-                  </div>
-
-                  <div className="flex items-center gap-3 text-[13px] text-[#a1a1a6] flex-wrap">
-                    <span>
-                      {t.swapperCurrentVer}:{" "}
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex items-baseline gap-2.5 flex-wrap">
+                      <span className="text-[14.5px] font-medium text-[#ededee]">
+                        {t.swapperKindLabels[dll.kind] ?? dll.filename}
+                      </span>
                       <bdi
                         dir="ltr"
-                        className="font-mono-data text-[#ededed]"
+                        className="font-mono-data text-[12px] text-[#6c6c75]"
                       >
-                        {dll.currentVersion ?? "—"}
+                        {hasMultipleOfKind
+                          ? formatRelativeDllPath(dll.path, gameRoot)
+                          : dll.filename}
                       </bdi>
-                    </span>
-                    {dll.hasBackup && (
-                      <>
-                        <span className="text-white/15">•</span>
-                        <span>
-                          {t.swapperOriginalVer}:{" "}
-                          <bdi
-                            dir="ltr"
-                            className="font-mono-data text-[#a1a1a6]"
-                          >
-                            {dll.originalVersion ?? t.swapperOriginalVer}
-                          </bdi>
-                        </span>
-                      </>
-                    )}
-                  </div>
-                </div>
+                    </div>
 
-                {/* Version dropdown + Swap / Restore actions */}
-                <div className="flex items-center gap-2.5 flex-wrap shrink-0">
-                  <select
-                    aria-label={t.swapperChooseVer}
-                    value={selectedKey}
-                    disabled={options.length === 0 || anyBusy}
-                    onChange={(e) =>
-                      setSelectedByPath((prev) => ({
-                        ...prev,
-                        [dll.path]: e.target.value,
-                      }))
-                    }
-                    className="h-9 px-3 rounded-lg bg-[#1a1a1c] border border-white/[0.1] text-[13px] font-mono-data text-[#ededed] min-w-[185px] disabled:opacity-45"
-                  >
-                    {options.length === 0 ? (
-                      <option value="">—</option>
-                    ) : (
-                      options.slice(0, 40).map((r) => (
-                        <option
-                          key={`${r.version}::${r.md5Hash}`}
-                          value={`${r.version}::${r.md5Hash}`}
+                    <div className="flex items-center gap-2.5 text-[12.5px] text-[#71717a] flex-wrap">
+                      <span>
+                        {t.swapperCurrentVer}:{" "}
+                        <bdi
+                          dir="ltr"
+                          className="font-mono-data text-[#b0b0b8]"
                         >
-                          v{r.version}
-                          {r.isCached ? ` (${t.swapperCached})` : ""}
-                        </option>
-                      ))
-                    )}
-                  </select>
+                          {dll.currentVersion ?? "—"}
+                        </bdi>
+                      </span>
+                      {dll.hasBackup && (
+                        <>
+                          <span className="text-white/15">·</span>
+                          <span>
+                            {t.swapperOriginalVer}:{" "}
+                            <bdi
+                              dir="ltr"
+                              className="font-mono-data text-[#71717a]"
+                            >
+                              {dll.originalVersion ?? t.swapperOriginalVer}
+                            </bdi>
+                          </span>
+                        </>
+                      )}
+                    </div>
+                  </div>
 
-                  <button
-                    type="button"
-                    disabled={
-                      !chosenRecord || anyBusy || Boolean(isSameAsCurrent)
-                    }
-                    onClick={() =>
-                      chosenRecord && onSwap(dll.path, chosenRecord)
-                    }
-                    className="h-9 px-4 rounded-lg bg-[#ededed] hover:bg-white disabled:opacity-40 text-[#141415] text-[13px] font-medium transition-colors cursor-pointer"
-                  >
-                    {isSwappingThis ? t.swapperSwapping : t.swapperApply}
-                  </button>
+                  {/* Calm version selector & neutral actions */}
+                  <div className="flex items-center gap-2 flex-wrap shrink-0">
+                    <select
+                      aria-label={t.swapperChooseVer}
+                      value={selectedKey}
+                      disabled={options.length === 0 || anyBusy}
+                      onChange={(e) =>
+                        setSelectedByPath((prev) => ({
+                          ...prev,
+                          [dll.path]: e.target.value,
+                        }))
+                      }
+                      className="h-[34px] px-3 rounded-lg bg-[var(--bg-surface)] border border-white/[0.08] text-[12.5px] font-mono-data text-[#ededee] min-w-[205px] disabled:opacity-45"
+                    >
+                      {options.length === 0 ? (
+                        <option value="">—</option>
+                      ) : (
+                        options.slice(0, 40).map((r) => (
+                          <option
+                            key={`${r.version}::${r.md5Hash}`}
+                            value={`${r.version}::${r.md5Hash}`}
+                            className="bg-[#18181b]"
+                          >
+                            v{r.version}
+                            {r.isCached ? ` (${t.swapperCached})` : ""}
+                          </option>
+                        ))
+                      )}
+                    </select>
 
-                  {dll.hasBackup && (
                     <button
                       type="button"
-                      disabled={anyBusy}
-                      onClick={() => onRestore(dll.kind, dll.path)}
-                      className="h-9 px-3.5 rounded-lg bg-transparent hover:bg-white/[0.06] disabled:opacity-40 border border-white/[0.12] text-[13px] font-medium text-[#ededed] transition-colors cursor-pointer"
+                      disabled={
+                        !chosenRecord || anyBusy || Boolean(isSameAsCurrent)
+                      }
+                      onClick={() =>
+                        chosenRecord && onSwap(dll.path, chosenRecord)
+                      }
+                      className={`h-[34px] px-3.5 rounded-lg text-[12.5px] font-medium transition-colors cursor-pointer ${
+                        isSameAsCurrent
+                          ? "bg-transparent border border-white/[0.075] text-[#6c6c75] cursor-default"
+                          : "bg-[var(--bg-raised)] hover:bg-[#2a2a30] border border-white/[0.14] text-[#ededee] disabled:opacity-40"
+                      }`}
                     >
-                      {isRestoringThis ? t.swapperRestoring : t.swapperRestore}
+                      {isSwappingThis
+                        ? t.swapperSwapping
+                        : isSameAsCurrent
+                          ? t.swapperAppliedBadge
+                          : t.swapperApply}
                     </button>
-                  )}
-                </div>
+
+                    {dll.hasBackup && (
+                      <button
+                        type="button"
+                        disabled={anyBusy}
+                        onClick={() => onRestore(dll.kind, dll.path)}
+                        className="h-[34px] px-3 rounded-lg bg-transparent hover:bg-white/[0.04] disabled:opacity-40 border border-white/[0.12] text-[12.5px] font-medium text-[#9c9ca5] hover:text-[#ededee] transition-colors cursor-pointer"
+                      >
+                        {isRestoringThis
+                          ? t.swapperRestoring
+                          : t.swapperRestore}
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 {rowProgress && (

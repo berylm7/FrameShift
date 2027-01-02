@@ -433,6 +433,79 @@ export interface Dictionary {
   modsInspectBlockedTitle: string;
   toastModToolLaunched: string;
   toastModEngineInstalled: string;
+  sidebarSectionsLabel: string;
+  navSettings: string;
+  libraryPageSubtitle: string;
+  filterStoreLabel: string;
+  filterSortLabel: string;
+  sortModifiedFirst: string;
+  sortAlphabetical: string;
+  launchShort: string;
+  badgeArabicShort: string;
+  stockReadyBadge: string;
+  arabicTypeDirectZip: string;
+  arabicTypeInstaller: string;
+  arabicFilterOnPc: string;
+  arabicFilterPatched: string;
+  arabicFilterTranslatorLabel: string;
+  arabicFilterTypeLabel: string;
+  optiInt8Desc: string;
+  optiInt8AutoShort: string;
+  optiFgDesc: string;
+  swapperAppliedBadge: string;
+  openOptiScalerAction: string;
+  settingsPageTitle: string;
+  settingsPageSubtitle: string;
+  settingsAutoSaved: string;
+  settingsTabGeneral: string;
+  settingsTabLibrary: string;
+  settingsTabSystem: string;
+  settingsTabStorage: string;
+  settingsTabUpdates: string;
+  settingsLangLabel: string;
+  settingsLangDesc: string;
+  settingsThemeLabel: string;
+  settingsThemeDesc: string;
+  settingsThemeCharcoal: string;
+  settingsThemeOled: string;
+  settingsAccentLabel: string;
+  settingsAccentDesc: string;
+  settingsAccentAuto: string;
+  settingsDefaultSectionLabel: string;
+  settingsDefaultSectionDesc: string;
+  settingsCatalogNotifyLabel: string;
+  settingsCatalogNotifyDesc: string;
+  settingsLibraryHeading: string;
+  settingsHideBlockedLabel: string;
+  settingsHideBlockedDesc: string;
+  customScanDirsTitle: string;
+  noCustomScanDirs: string;
+  removeFolderShort: string;
+  settingsDiagGpu: string;
+  settingsDiagHags: string;
+  settingsSupported: string;
+  settingsUpdateDriver: string;
+  settingsDefenderMissing: string;
+  settingsEnginesRowTitle: string;
+  settingsSyncEnginesBtn: string;
+  settingsStorageBackups: string;
+  settingsStorageCache: string;
+  settingsDataFolderTitle: string;
+  settingsClearingCache: string;
+  settingsClearCacheBtn: string;
+  restoreAllGames: string;
+  restoringAllGames: string;
+  restoreAllConfirmDesc: string;
+  cancel: string;
+  confirm: string;
+  settingsAppUpdateTitle: string;
+  settingsAppUpToDate: string;
+  settingsChangelogBtn: string;
+  settingsOpenSourceTitle: string;
+  settingsOpenSourceDesc: string;
+  settingsSecurityLink: string;
+  toastCacheCleared: string;
+  toastSyncComplete: string;
 }
 
 export const dict: Record<Lang, Dictionary> = {
@@ -971,6 +1044,85 @@ export const dict: Record<Lang, Dictionary> = {
       "هذا الملف ليس حزمة محرك dlssg_for_sm86 — لتثبيت مود أو تعريب أو تخزينة، افتح القسم المخصص من الشريط العلوي.",
     toastDropArabicUnsupportedExt:
       "لتثبيت تعريب محلي اسحب ملف أرشيف (.zip أو .7z أو .pak). المثبّتات التنفيذية (.exe) تُشغَّل من كتالوج التعريبات الموثّق.",
+    sidebarSectionsLabel: "الأقسام",
+    navSettings: "الإعدادات",
+    libraryPageSubtitle:
+      "تفعيل توليد الإطارات و OptiScaler وترقية ملفات DLSS لألعابك المثبّتة",
+    filterStoreLabel: "المتجر",
+    filterSortLabel: "الترتيب",
+    sortModifiedFirst: "المعدّلة أولاً",
+    sortAlphabetical: "أبجدي",
+    launchShort: "تشغيل",
+    badgeArabicShort: "معرّب",
+    stockReadyBadge: "أصلي",
+    arabicTypeDirectZip: "ملف ZIP مباشر",
+    arabicTypeInstaller: "مثبّت تلقائي",
+    arabicFilterOnPc: "مثبّتة على جهازي",
+    arabicFilterPatched: "تم تعريبها",
+    arabicFilterTranslatorLabel: "المترجم",
+    arabicFilterTypeLabel: "النوع",
+    optiInt8Desc: "يُحدّد تلقائياً حسب معمارية كرت الشاشة لأفضل استقرار وجودة",
+    optiInt8AutoShort: "تلقائي",
+    optiFgDesc: "اختر محرك توليد الإطارات المدمج مع OptiScaler داخل اللعبة",
+    swapperAppliedBadge: "مطبّق",
+    openOptiScalerAction: "فتح FSR / OptiScaler",
+    settingsPageTitle: "الإعدادات",
+    settingsPageSubtitle: "تخصيص المظهر العام، مجلدات المسح، النظام، والتخزين",
+    settingsAutoSaved: "تُحفظ تلقائياً",
+    settingsTabGeneral: "المظهر العام",
+    settingsTabLibrary: "المكتبة والمسح",
+    settingsTabSystem: "النظام والمحركات",
+    settingsTabStorage: "التخزين والنسخ",
+    settingsTabUpdates: "التحديثات وحول",
+    settingsLangLabel: "لغة الواجهة",
+    settingsLangDesc: "التبديل الفوري بين العربية والإنجليزية مع ضبط اتجاه النصوص",
+    settingsThemeLabel: "درجة السواد",
+    settingsThemeDesc: "اختر درجة الخلفية الأنسب لشاشتك",
+    settingsThemeCharcoal: "داكن متوازن",
+    settingsThemeOled: "أسود OLED",
+    settingsAccentLabel: "اللون التمييزي",
+    settingsAccentDesc: "يُستخدم لمؤشر القسم النشط والمفاتيح المفعّلة",
+    settingsAccentAuto: "تلقائي",
+    settingsDefaultSectionLabel: "القسم الافتراضي عند التشغيل",
+    settingsDefaultSectionDesc: "القسم الذي يُفتح تلقائياً عند تشغيل EzzFrame",
+    settingsCatalogNotifyLabel: "تنبيهات إضافات الكتالوج الجديدة",
+    settingsCatalogNotifyDesc:
+      "عرض قائمة مختصرة عند إضافة تعريبات أو تخزينات أو مودات جديدة",
+    settingsLibraryHeading: "المكتبة ومجلدات المسح",
+    settingsHideBlockedLabel: "إخفاء ألعاب الأونلاين المحمية",
+    settingsHideBlockedDesc:
+      "إخفاء الألعاب المحظورة بمكافحة الغش من شاشة المكتبة لتقليل الازدحام",
+    customScanDirsTitle: "مجلدات المسح المخصصة",
+    noCustomScanDirs:
+      "لم تتم إضافة مجلدات مخصصة بعد. يمكنك إضافة أي قرص أو مجلد ألعاب من الأعلى.",
+    removeFolderShort: "إزالة",
+    settingsDiagGpu: "كرت الشاشة",
+    settingsDiagHags: "تسريع الجدولة",
+    settingsSupported: "مدعوم",
+    settingsUpdateDriver: "يحتاج تحديث",
+    settingsDefenderMissing: "غير نشط",
+    settingsEnginesRowTitle: "حزم المحركات والكتالوجات",
+    settingsSyncEnginesBtn: "مزامنة الكل الآن",
+    settingsStorageBackups: "النسخ الاحتياطية للألعاب",
+    settingsStorageCache: "ملفات الكاش المؤقتة",
+    settingsDataFolderTitle: "مجلد بيانات التطبيق",
+    settingsClearingCache: "جاري التنظيف...",
+    settingsClearCacheBtn: "تنظيف الكاش المؤقت",
+    restoreAllGames: "استعادة جميع الألعاب للأصلي",
+    restoringAllGames: "جاري الاستعادة...",
+    restoreAllConfirmDesc:
+      "إزالة جميع ملفات التوليد و OptiScaler وإرجاع ملفات DLSS الأصلية المحفوظة",
+    cancel: "إلغاء",
+    confirm: "تأكيد الاستعادة",
+    settingsAppUpdateTitle: "إصدار التطبيق والتحديث التلقائي",
+    settingsAppUpToDate: "تستخدم أحدث إصدار متاح من EzzFrame",
+    settingsChangelogBtn: "سجل التغييرات",
+    settingsOpenSourceTitle: "مشروع مجاني ومفتوح المصدر",
+    settingsOpenSourceDesc:
+      "جميع الإصدارات تُبنى وتُوثّق تلقائياً عبر GitHub Actions ببصمات SHA-256",
+    settingsSecurityLink: "سياسة الأمان",
+    toastCacheCleared: "تم تنظيف ملفات الكاش المؤقتة مع الحفاظ على جميع النسخ الاحتياطية",
+    toastSyncComplete: "تمت مزامنة المحركات والكتالوجات بنجاح",
   },
   en: {
     appName: "EzzFrame",
@@ -1505,5 +1657,85 @@ export const dict: Record<Lang, Dictionary> = {
       "This ZIP is not a dlssg_for_sm86 engine package — to install a mod, Arabic patch, or save file, open the matching tab at the top.",
     toastDropArabicUnsupportedExt:
       "Drop a .zip, .7z, or .pak patch archive for local Arabic install. External .exe installers run via verified catalog entries.",
+    sidebarSectionsLabel: "Sections",
+    navSettings: "Settings",
+    libraryPageSubtitle:
+      "Configure Frame Generation, OptiScaler, and DLSS DLL upgrades for your installed games",
+    filterStoreLabel: "Store",
+    filterSortLabel: "Sort",
+    sortModifiedFirst: "Modified first",
+    sortAlphabetical: "A–Z",
+    launchShort: "Play",
+    badgeArabicShort: "Arabic",
+    stockReadyBadge: "Stock",
+    arabicTypeDirectZip: "Direct ZIP",
+    arabicTypeInstaller: "Installer",
+    arabicFilterOnPc: "Installed on PC",
+    arabicFilterPatched: "Patched",
+    arabicFilterTranslatorLabel: "Translator",
+    arabicFilterTypeLabel: "Package",
+    optiInt8Desc: "Automatically selects the best compatibility mode for your GPU",
+    optiInt8AutoShort: "Auto",
+    optiFgDesc: "Choose the Frame Generation backend bundled with OptiScaler",
+    swapperAppliedBadge: "Applied",
+    openOptiScalerAction: "Open FSR / OptiScaler",
+    settingsPageTitle: "Settings",
+    settingsPageSubtitle:
+      "Appearance, library scan folders, system diagnostics, storage, and updates",
+    settingsAutoSaved: "Saved automatically",
+    settingsTabGeneral: "Appearance & General",
+    settingsTabLibrary: "Library & Scan",
+    settingsTabSystem: "System & Engines",
+    settingsTabStorage: "Storage & Backups",
+    settingsTabUpdates: "Updates & About",
+    settingsLangLabel: "Interface language",
+    settingsLangDesc: "Switch between Arabic and English with automatic layout direction",
+    settingsThemeLabel: "Dark surface shade",
+    settingsThemeDesc: "Choose the dark background level that fits your display",
+    settingsThemeCharcoal: "Charcoal Dark",
+    settingsThemeOled: "OLED Black",
+    settingsAccentLabel: "Accent color",
+    settingsAccentDesc: "Used for the active section indicator and enabled toggles",
+    settingsAccentAuto: "Auto",
+    settingsDefaultSectionLabel: "Default startup section",
+    settingsDefaultSectionDesc: "Section opened automatically when EzzFrame launches",
+    settingsCatalogNotifyLabel: "Catalog update notifications",
+    settingsCatalogNotifyDesc:
+      "Show a compact summary when new Arabic patches, saves, or mod profiles are added",
+    settingsLibraryHeading: "Library & Scan Folders",
+    settingsHideBlockedLabel: "Hide anti-cheat protected games",
+    settingsHideBlockedDesc:
+      "Hide online anti-cheat blocked titles from the library grid to reduce clutter",
+    customScanDirsTitle: "Custom scan folders",
+    noCustomScanDirs:
+      "No custom folders added yet. Add any drive or game directory above.",
+    removeFolderShort: "Remove",
+    settingsDiagGpu: "GPU",
+    settingsDiagHags: "GPU Scheduling",
+    settingsSupported: "Supported",
+    settingsUpdateDriver: "Update driver",
+    settingsDefenderMissing: "Inactive",
+    settingsEnginesRowTitle: "Engines & Catalogs",
+    settingsSyncEnginesBtn: "Sync all now",
+    settingsStorageBackups: "Game backups",
+    settingsStorageCache: "Transient cache",
+    settingsDataFolderTitle: "App data folder",
+    settingsClearingCache: "Clearing...",
+    settingsClearCacheBtn: "Clear temp cache",
+    restoreAllGames: "Restore all games to stock",
+    restoringAllGames: "Restoring...",
+    restoreAllConfirmDesc:
+      "Remove all Frame Gen / OptiScaler files and restore backed-up original DLSS DLLs",
+    cancel: "Cancel",
+    confirm: "Confirm restore",
+    settingsAppUpdateTitle: "App version & auto-updates",
+    settingsAppUpToDate: "You are running the latest version of EzzFrame",
+    settingsChangelogBtn: "Changelog",
+    settingsOpenSourceTitle: "Free & open source",
+    settingsOpenSourceDesc:
+      "Every release is built and attested via GitHub Actions with SHA-256 verification",
+    settingsSecurityLink: "Security policy",
+    toastCacheCleared: "Temporary cache cleared while preserving all game backups",
+    toastSyncComplete: "Engines and catalogs synchronized successfully",
   },
 };

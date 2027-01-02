@@ -1,6 +1,5 @@
 import { useState } from "react";
 import {
-  Check,
   ChevronDown,
   ChevronUp,
   FileSearch,
@@ -9,6 +8,7 @@ import {
   Trash2,
 } from "lucide-react";
 import type { Dictionary } from "../i18n";
+import { ToggleSwitch } from "./ToggleSwitch";
 import type {
   GameAnalysis,
   GameEntry,
@@ -76,19 +76,26 @@ export function AdvancedPanel({
   };
 
   return (
-    <section className="rounded-xl bg-[#1a1a1c] border border-white/[0.08]">
+    <section className="rounded-[10px] bg-[var(--bg-surface)] border border-white/[0.075]">
       <button
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="w-full px-5 py-3.5 flex items-center justify-between text-[14px] font-medium text-[#a1a1a6] hover:text-[#ededed] transition-colors cursor-pointer"
+        className="w-full px-4 py-3.5 flex items-center justify-between text-[13.5px] font-medium text-[#9c9ca5] hover:text-[#ededee] transition-colors cursor-pointer"
       >
         <span>{t.advancedSectionToggle}</span>
-        {open ? (
-          <ChevronUp className="w-4 h-4" strokeWidth={1.6} />
-        ) : (
-          <ChevronDown className="w-4 h-4" strokeWidth={1.6} />
-        )}
+        <span className="inline-flex items-center gap-2.5 text-[12px] text-[#6c6c75]">
+          {selectedProxy && (
+            <bdi dir="ltr" className="font-mono-data">
+              {selectedProxy}
+            </bdi>
+          )}
+          {open ? (
+            <ChevronUp className="w-4 h-4" strokeWidth={1.6} />
+          ) : (
+            <ChevronDown className="w-4 h-4" strokeWidth={1.6} />
+          )}
+        </span>
       </button>
 
       {open && (
@@ -170,22 +177,19 @@ export function AdvancedPanel({
                     onClick={() => onSelectProxy(c.name)}
                     className={`text-start px-3 py-2.5 rounded-lg border transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                       selected
-                        ? "bg-[#222225] border-[#76b900]"
-                        : "bg-[#141415] border-white/[0.08] hover:border-white/[0.16]"
+                        ? "bg-[var(--bg-raised)] border-white/[0.28]"
+                        : "bg-[var(--bg-rail)] border-white/[0.075] hover:border-white/[0.15]"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <bdi
                         dir="ltr"
-                        className="font-mono-data text-[13px] font-medium text-[#ededed]"
+                        className="font-mono-data text-[12.5px] font-medium text-[#ededee]"
                       >
                         {c.name}
                       </bdi>
                       {selected && (
-                        <Check
-                          className="w-3.5 h-3.5 text-[#76b900]"
-                          strokeWidth={2}
-                        />
+                        <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)] shrink-0" />
                       )}
                     </div>
                     <div
@@ -213,15 +217,17 @@ export function AdvancedPanel({
             </div>
 
             {isConflictSelected && (
-              <label className="flex items-center gap-2.5 p-3 rounded-lg bg-[#e2a03f]/10 border border-[#e2a03f]/35 text-[13px] text-[#f5c77a] cursor-pointer">
-                <input
-                  type="checkbox"
+              <div className="flex items-center justify-between gap-3 p-3 rounded-lg bg-[var(--bg-rail)] border border-white/[0.1] text-[13px] text-[#ededee]">
+                <span className="flex items-center gap-2.5">
+                  <span className="w-[7px] h-[7px] rounded-full bg-[#d49b4b] shrink-0" />
+                  <span>{t.allowBackupForeign}</span>
+                </span>
+                <ToggleSwitch
                   checked={allowBackupForeign}
-                  onChange={(e) => onToggleAllowBackup(e.target.checked)}
-                  className="accent-[#e2a03f]"
+                  onChange={onToggleAllowBackup}
+                  ariaLabel={t.allowBackupForeign}
                 />
-                <span>{t.allowBackupForeign}</span>
-              </label>
+              </div>
             )}
           </div>
 
@@ -390,15 +396,14 @@ export function AdvancedPanel({
           </div>
 
           {/* Debug HUD toggle */}
-          <label className="flex items-center gap-2.5 text-[14px] text-[#ededed] cursor-pointer">
-            <input
-              type="checkbox"
+          <div className="flex items-center justify-between gap-4 pt-3 border-t border-white/[0.075]">
+            <span className="text-[13.5px] text-[#ededee]">{t.debugHudLabel}</span>
+            <ToggleSwitch
               checked={config.debugHud}
-              onChange={(e) => update({ debugHud: e.target.checked })}
-              className="accent-[#76b900] w-4 h-4"
+              onChange={(checked) => update({ debugHud: checked })}
+              ariaLabel={t.debugHudLabel}
             />
-            <span>{t.debugHudLabel}</span>
-          </label>
+          </div>
 
           {/* Detected EXE & optional switcher */}
           <div className="pt-4 border-t border-white/[0.08] space-y-2">

@@ -592,3 +592,22 @@ export interface CommunityAnnouncement {
 }
 
 export type PresetKind = "recommended" | "maxPerformance" | "xess4x";
+
+export interface StorageInfo {
+  dataDir: string;
+  backupsBytes: number;
+  cacheBytes: number;
+  defenderAvailable: boolean;
+}
+
+export type AppSection = "library" | "arabic" | "saves" | "mods" | "settings";
+export type UiTheme = "charcoal" | "oled";
+export type UiAccent = "auto" | "green" | "red" | "blue" | "neutral";
+
+export interface UiPreferences {
+  theme: UiTheme;
+  accent: UiAccent;
+  defaultSection: "library" | "arabic" | "saves" | "mods";
+  showCatalogUpdates: boolean;
+  hideBlockedGames: boolean;
+}

@@ -1,20 +1,32 @@
 @import "tailwindcss";
 
 :root {
-  --bg-deep: #0f0f10;
-  --bg-canvas: #141415;
-  --bg-surface: #1a1a1c;
-  --bg-raised: #222225;
-  --border-hairline: rgba(237, 237, 237, 0.08);
-  --border-strong: rgba(237, 237, 237, 0.15);
-  --ink-primary: #ededed;
-  --ink-secondary: #a1a1a6;
-  --ink-muted: #7e7e85;
-  --accent: #76b900;
-  --accent-hover: #85cf00;
+  --bg-rail: #0e0e10;
+  --bg-deep: #0e0e10;
+  --bg-canvas: #131315;
+  --bg-surface: #18181b;
+  --bg-raised: #222226;
+  --border-hairline: rgba(237, 237, 237, 0.075);
+  --border-strong: rgba(237, 237, 237, 0.14);
+  --ink-primary: #e8e8ec;
+  --ink-secondary: #9c9ca5;
+  --ink-muted: #6c6c75;
+  --accent: #6ea81d;
+  --accent-hover: #7cb927;
+  --toggle-on-bg: #3b5816;
+  --toggle-on-border: rgba(110, 168, 29, 0.55);
+  --toggle-on-knob: #d4e8b4;
   --state-ok: #4cc38a;
-  --state-warn: #e0a346;
-  --state-danger: #e5484d;
+  --state-warn: #d49b4b;
+  --state-danger: #d9646a;
+}
+
+:root[data-theme="oled"] {
+  --bg-rail: #050506;
+  --bg-deep: #050506;
+  --bg-canvas: #09090b;
+  --bg-surface: #111114;
+  --bg-raised: #1a1a1f;
 }
 
 @layer base {

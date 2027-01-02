@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { ArrowLeft, Play, Trash2 } from "lucide-react";
+import { ArrowLeft, FolderOpen, Play, Trash2 } from "lucide-react";
 import { api } from "./api";
 import { AdvancedPanel } from "./components/AdvancedPanel";
 import {
@@ -18,16 +18,23 @@ import { DownloadProgressBar } from "./components/DownloadProgressBar";
 import { GameLibraryView } from "./components/GameLibraryView";
 import { LogDrawer } from "./components/LogDrawer";
 import { ModsSectionView } from "./components/ModsSectionView";
+import { NoticeBanner } from "./components/NoticeBanner";
 import { OptiScalerTab } from "./components/OptiScalerTab";
 import { Rtx40MfgTab } from "./components/Rtx40MfgTab";
 import { SaveFilesView } from "./components/SaveFilesView";
+import {
+  SettingsView,
+  type SettingsTabKey,
+} from "./components/SettingsView";
+import { Sidebar } from "./components/Sidebar";
 import { SupportModal } from "./components/SupportModal";
-import { TopBar } from "./components/TopBar";
+import { ToggleSwitch } from "./components/ToggleSwitch";
 import { WhatsNewModal } from "./components/WhatsNewModal";
 import { dict, type Lang } from "./i18n";
 import {
   isHybridWarning,
   isOnlineBlocked,
+  type AppSection,
   type AppUpdateInfo,
   type ArabicCatalog,
   type ArabicPatchEntry,
@@ -45,6 +52,7 @@ import {
   type GameEntry,
   type GameModStatus,
   type GameSwappableDll,
+  type GpuFamily,
   type IniConfig,
   type LogDiagnostics,
   type ManifestDllRecord,
@@ -58,7 +66,10 @@ import {
   type SaveFileCatalog,
   type SaveFileEntry,
   type SaveFileManifest,
+  type StorageInfo,
   type SwappableDllKind,
+  type UiAccent,
+  type UiPreferences,
 } from "./types";
 
 const DEFAULT_CONFIG: IniConfig = {
@@ -97,6 +108,85 @@ const SEEN_ARABIC_IDS_KEY = "ezzframe_seen_arabic_ids_v1";
 const SEEN_SAVE_IDS_KEY = "ezzframe_seen_save_ids_v1";
 const SEEN_MOD_IDS_KEY = "ezzframe_seen_mod_ids_v1";
 const SEEN_ANNOUNCEMENT_ID_KEY = "ezzframe_seen_announcement_id_v1";
+const UI_PREFS_KEY = "ezzframe_ui_prefs_v1";
+
+const DEFAULT_UI_PREFS: UiPreferences = {
+  theme: "charcoal",
+  accent: "auto",
+  defaultSection: "library",
+  showCatalogUpdates: true,
+  hideBlockedGames: false,
+};
+
+function readUiPrefs(): UiPreferences {
+  try {
+    const raw = window.localStorage.getItem(UI_PREFS_KEY);
+    if (!raw) return DEFAULT_UI_PREFS;
+    const parsed = JSON.parse(raw) as Partial<UiPreferences>;
+    return {
+      theme: parsed.theme === "oled" ? "oled" : "charcoal",
+      accent:
+        parsed.accent === "green" ||
+        parsed.accent === "red" ||
+        parsed.accent === "blue" ||
+        parsed.accent === "neutral"
+          ? parsed.accent
+          : "auto",
+      defaultSection:
+        parsed.defaultSection === "arabic" ||
+        parsed.defaultSection === "saves" ||
+        parsed.defaultSection === "mods"
+          ? parsed.defaultSection
+          : "library",
+      showCatalogUpdates: parsed.showCatalogUpdates !== false,
+      hideBlockedGames: Boolean(parsed.hideBlockedGames),
+    };
+  } catch {
+    return DEFAULT_UI_PREFS;
+  }
+}
+
+function resolveAccentTokens(accent: UiAccent, gpuFamily?: GpuFamily) {
+  const effective: Exclude<UiAccent, "auto"> =
+    accent !== "auto"
+      ? accent
+      : gpuFamily?.startsWith("amd")
+        ? "red"
+        : gpuFamily === "intelArc"
+          ? "blue"
+          : "green";
+
+  switch (effective) {
+    case "red":
+      return {
+        accent: "#d9534f",
+        toggleBg: "#4a1f1f",
+        toggleBorder: "rgba(217, 83, 79, 0.55)",
+        toggleKnob: "#f0b4b2",
+      };
+    case "blue":
+      return {
+        accent: "#3b82f6",
+        toggleBg: "#1d3354",
+        toggleBorder: "rgba(59, 130, 246, 0.55)",
+        toggleKnob: "#b8d4fc",
+      };
+    case "neutral":
+      return {
+        accent: "#d4d4d8",
+        toggleBg: "#34343a",
+        toggleBorder: "rgba(212, 212, 216, 0.45)",
+        toggleKnob: "#ededee",
+      };
+    default:
+      return {
+        accent: "#6ea81d",
+        toggleBg: "#3b5816",
+        toggleBorder: "rgba(110, 168, 29, 0.55)",
+        toggleKnob: "#d4e8b4",
+      };
+  }
+}
 
 const STARTUP_PROBE_CONCURRENCY = 4;
 
@@ -183,10 +273,16 @@ export default function App() {
   const [artworks, setArtworks] = useState<Record<string, GameArtwork>>({});
   const [analyses, setAnalyses] = useState<Record<string, GameAnalysis>>({});
 
-  // Top-level section: "library" vs "arabic" vs "saves" vs "mods"
-  const [activeSection, setActiveSection] = useState<
-    "library" | "arabic" | "saves" | "mods"
-  >("library");
+  // Top-level section: "library" | "arabic" | "saves" | "mods" | "settings"
+  const [uiPrefs, setUiPrefs] = useState<UiPreferences>(() => readUiPrefs());
+  const [activeSection, setActiveSection] = useState<AppSection>(
+    () => readUiPrefs().defaultSection
+  );
+  const [settingsInitialTab, setSettingsInitialTab] =
+    useState<SettingsTabKey>("general");
+  const [storageInfo, setStorageInfo] = useState<StorageInfo | null>(null);
+  const [clearingCache, setClearingCache] = useState(false);
+  const [syncingAll, setSyncingAll] = useState(false);
   const [activeModsGameId, setActiveModsGameId] = useState<string | null>(null);
   const [pendingModInspection, setPendingModInspection] = useState<{
     gameId: string;
@@ -297,9 +393,7 @@ export default function App() {
   } | null>(null);
 
   const activeGameIdRef = useRef<string | null>(null);
-  const activeSectionRef = useRef<"library" | "arabic" | "saves" | "mods">(
-    "library"
-  );
+  const activeSectionRef = useRef<AppSection>(activeSection);
   const activeModsGameIdRef = useRef<string | null>(null);
   const gameModStatusesRef = useRef<Record<string, GameModStatus>>({});
   const busyActionRef = useRef<string | null>(null);
@@ -366,6 +460,57 @@ export default function App() {
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === "en" ? "ltr" : "rtl";
   }, [lang]);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = uiPrefs.theme;
+    const tokens = resolveAccentTokens(uiPrefs.accent, boot?.system.gpuFamily);
+    document.documentElement.style.setProperty("--accent", tokens.accent);
+    document.documentElement.style.setProperty(
+      "--toggle-on-bg",
+      tokens.toggleBg
+    );
+    document.documentElement.style.setProperty(
+      "--toggle-on-border",
+      tokens.toggleBorder
+    );
+    document.documentElement.style.setProperty(
+      "--toggle-on-knob",
+      tokens.toggleKnob
+    );
+    try {
+      window.localStorage.setItem(UI_PREFS_KEY, JSON.stringify(uiPrefs));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [uiPrefs, boot?.system.gpuFamily]);
+
+  const handleChangePrefs = useCallback((patch: Partial<UiPreferences>) => {
+    setUiPrefs((prev) => ({ ...prev, ...patch }));
+  }, []);
+
+  const loadStorageInfo = useCallback(async () => {
+    try {
+      const info = await api.getStorageInfo();
+      if (mountedRef.current) setStorageInfo(info);
+    } catch {
+      // Ignore transient storage probe failure
+    }
+  }, []);
+
+  const handleClearCache = useCallback(async () => {
+    setClearingCache(true);
+    try {
+      const updated = await api.clearAppCache();
+      if (mountedRef.current) {
+        setStorageInfo(updated);
+        pushToast("ok", dict[langRef.current].toastCacheCleared);
+      }
+    } catch (e) {
+      pushToast("err", String(e));
+    } finally {
+      if (mountedRef.current) setClearingCache(false);
+    }
+  }, [pushToast]);
 
   const activePackage = useMemo(() => {
     if (!boot) return null;
@@ -486,6 +631,10 @@ export default function App() {
     api
       .getModCatalog()
       .then((list) => setModCatalog(list))
+      .catch(() => {});
+    api
+      .getInstalledArabicPatches()
+      .then((list) => setInstalledArabic(list))
       .catch(() => {});
   }, [loadBootstrap]);
 
@@ -786,7 +935,12 @@ export default function App() {
 
   // Auto-Diff: Detect newly added Arabic patches when the user opens the Arabic section
   useEffect(() => {
-    if (activeSection !== "arabic" || !arabicCatalog || arabicCatalog.games.length === 0) {
+    if (
+      !uiPrefs.showCatalogUpdates ||
+      activeSection !== "arabic" ||
+      !arabicCatalog ||
+      arabicCatalog.games.length === 0
+    ) {
       return;
     }
     const allIds = arabicCatalog.games.map((g) => g.id);
@@ -809,11 +963,21 @@ export default function App() {
         })),
       });
     }
-  }, [activeSection, arabicCatalog, t.sectionNewArabicItemDetail]);
+  }, [
+    uiPrefs.showCatalogUpdates,
+    activeSection,
+    arabicCatalog,
+    t.sectionNewArabicItemDetail,
+  ]);
 
   // Auto-Diff: Detect newly added Save Files (grouped by game) when the user opens the Saves section
   useEffect(() => {
-    if (activeSection !== "saves" || !saveCatalog || saveCatalog.saves.length === 0) {
+    if (
+      !uiPrefs.showCatalogUpdates ||
+      activeSection !== "saves" ||
+      !saveCatalog ||
+      saveCatalog.saves.length === 0
+    ) {
       return;
     }
     const allIds = saveCatalog.saves.map((s) => s.id);
@@ -847,11 +1011,21 @@ export default function App() {
         })),
       });
     }
-  }, [activeSection, saveCatalog, t.savesCountMany, t.savesCountSingle]);
+  }, [
+    uiPrefs.showCatalogUpdates,
+    activeSection,
+    saveCatalog,
+    t.savesCountMany,
+    t.savesCountSingle,
+  ]);
 
   // Auto-Diff: Detect newly added Mod profiles when the user opens the Mods section
   useEffect(() => {
-    if (activeSection !== "mods" || modCatalog.length === 0) {
+    if (
+      !uiPrefs.showCatalogUpdates ||
+      activeSection !== "mods" ||
+      modCatalog.length === 0
+    ) {
       return;
     }
     const allIds = modCatalog.map((m) => m.profileId);
@@ -872,7 +1046,12 @@ export default function App() {
         })),
       });
     }
-  }, [activeSection, modCatalog, t.sectionNewModItemDetail]);
+  }, [
+    uiPrefs.showCatalogUpdates,
+    activeSection,
+    modCatalog,
+    t.sectionNewModItemDetail,
+  ]);
 
   const handleImportSpecificZip = useCallback(
     async (zipPath: string) => {
@@ -1109,12 +1288,32 @@ export default function App() {
     []
   );
 
-  const handleToggleLang = async () => {
-    const next: Lang = lang === "ar" ? "en" : "ar";
+  const handleSetLang = async (next: Lang) => {
     setLang(next);
     try {
       await api.setLanguage(next);
     } catch {}
+  };
+
+  const handleSyncAllEnginesAndCatalogs = async () => {
+    setSyncingAll(true);
+    try {
+      await Promise.allSettled([
+        api.autoSyncEnginePackage(true),
+        loadArabicCatalog(true),
+        loadSaveCatalog(true),
+        api.syncModEnginesDb(true),
+      ]);
+      const fresh = await api.getBootstrapState();
+      if (mountedRef.current) {
+        setBoot(fresh);
+        pushToast("ok", dict[langRef.current].toastSyncComplete);
+      }
+    } catch (e) {
+      pushToast("err", String(e));
+    } finally {
+      if (mountedRef.current) setSyncingAll(false);
+    }
   };
 
   const handleScanGames = async (silent = false) => {
@@ -2124,9 +2323,30 @@ export default function App() {
     return out;
   }, [gameDlls]);
 
+  const modifiedGamesCount = useMemo(
+    () =>
+      games.filter(
+        (g) =>
+          analyses[g.id]?.installed ||
+          analyses[g.id]?.hasSwappedDlls ||
+          swappedGameIds[g.id] ||
+          optiStatuses[g.id]?.installed ||
+          mfgStatuses[g.id]?.installed
+      ).length,
+    [games, analyses, swappedGameIds, optiStatuses, mfgStatuses]
+  );
+
+  const knownOptiVersion = useMemo(() => {
+    for (const s of Object.values(optiStatuses)) {
+      if (s?.engineVersion) return s.engineVersion;
+      if (s?.installedVersion) return s.installedVersion;
+    }
+    return null;
+  }, [optiStatuses]);
+
   if (!boot) {
     return (
-      <div className="h-full flex flex-col items-center justify-center gap-4 bg-[#141415] px-6 text-center">
+      <div className="h-full flex flex-col items-center justify-center gap-4 bg-[var(--bg-canvas)] px-6 text-center">
         {bootError ? (
           <>
             <p className="text-[14px] text-[#f29ca0] max-w-md">{bootError}</p>
@@ -2161,16 +2381,17 @@ export default function App() {
   const selectedArtwork = activeGameId ? artworks[activeGameId] : undefined;
 
   return (
-    <div className="h-full flex flex-col bg-[#141415] text-[#ededed] relative">
-      <TopBar
+    <div className="h-full flex bg-[var(--bg-canvas)] text-[#ededee] relative overflow-hidden">
+      <Sidebar
         t={t}
-        lang={lang}
         system={boot.system}
         appVersion={boot.appVersion}
         appUpdate={appUpdate}
-        checkingUpdate={checkingUpdate}
-        updatingApp={updatingApp}
         activeSection={activeSection}
+        gamesCount={games.length}
+        arabicCount={arabicCatalog?.games?.length ?? null}
+        savesCount={saveCatalog?.saves?.length ?? null}
+        modsCount={modCatalog.length > 0 ? modCatalog.length : null}
         onSelectSection={(sec) => {
           setActiveSection(sec);
           if (sec === "library") setActiveGameId(null);
@@ -2179,83 +2400,137 @@ export default function App() {
             setActiveModsGameId(null);
             setModsResetTick((n) => n + 1);
           }
+          if (sec === "settings") {
+            setSettingsInitialTab("general");
+            void loadStorageInfo();
+          }
         }}
-        onCheckAppUpdate={() => void handleCheckAppUpdate()}
-        onInstallAppUpdate={() => void handleInstallAppUpdate()}
+        onOpenSystemSettings={() => {
+          setSettingsInitialTab("system");
+          setActiveSection("settings");
+          void loadStorageInfo();
+        }}
         onOpenDiscord={() => {
           api
             .openExternalUrl(DISCORD_URL)
             .catch((e) => pushToast("err", String(e)));
         }}
         onOpenSupport={() => setShowSupport(true)}
-        onToggleLang={handleToggleLang}
       />
 
-      {/* App self-update bar (shown ONLY when a newer GitHub release exists) */}
-      {appUpdate?.available && appUpdate.latestVersion && (
-        <div className="px-6 py-2 bg-[#1a1a1c] border-b border-white/[0.08] space-y-2">
-          <div className="flex items-center justify-between gap-4 flex-wrap">
-            <span className="text-[13px] text-[#ededed]">
-              {t.appUpdateAvailable} (
-              <bdi dir="ltr" className="font-mono-data text-[#76b900]">
-                v{appUpdate.latestVersion}
-              </bdi>
-              )
-            </span>
-            <button
-              type="button"
-              disabled={updatingApp}
-              onClick={() => void handleInstallAppUpdate()}
-              className="h-7 px-3 rounded-lg bg-[#76b900] hover:bg-[#85cf00] disabled:opacity-50 text-[#0c1106] text-[12px] font-semibold cursor-pointer shrink-0"
-            >
-              {updatingApp ? t.appUpdating : t.appUpdateNow}
-            </button>
+      <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
+        {/* App self-update bar (shown ONLY when a newer GitHub release exists) */}
+        {appUpdate?.available && appUpdate.latestVersion && (
+          <div className="px-8 py-2.5 bg-[var(--bg-surface)] border-b border-white/[0.075] space-y-2">
+            <div className="flex items-center justify-between gap-4 flex-wrap">
+              <div className="flex items-center gap-2.5 text-[13px] text-[#ededee]">
+                <span className="w-[7px] h-[7px] rounded-full bg-[var(--accent)] shrink-0" />
+                <span>
+                  {t.appUpdateAvailable} (
+                  <bdi dir="ltr" className="font-mono-data text-[#ededee]">
+                    v{appUpdate.latestVersion}
+                  </bdi>
+                  )
+                </span>
+              </div>
+              <button
+                type="button"
+                disabled={updatingApp}
+                onClick={() => void handleInstallAppUpdate()}
+                className="h-7 px-3 rounded-lg bg-[#e2e2e6] hover:bg-white disabled:opacity-50 text-[#121214] text-[12px] font-semibold cursor-pointer shrink-0"
+              >
+                {updatingApp ? t.appUpdating : t.appUpdateNow}
+              </button>
+            </div>
+            {updatingApp && downloadsByTask["appUpdate"] && (
+              <DownloadProgressBar
+                t={t}
+                progress={downloadsByTask["appUpdate"]}
+                compact
+              />
+            )}
           </div>
-          {updatingApp && downloadsByTask["appUpdate"] && (
-            <DownloadProgressBar
-              t={t}
-              progress={downloadsByTask["appUpdate"]}
-              compact
-            />
-          )}
-        </div>
-      )}
+        )}
 
-      {/* One-click Windows HAGS fix bar (shown ONLY on NVIDIA RTX when HAGS is off) */}
-      {boot.system.gpuFamily === "nvidiaRtx" &&
-        boot.system.hags === "disabled" && (
-        <div className="px-6 py-2 bg-[#e0a346]/10 border-b border-[#e0a346]/25 flex items-center justify-between gap-4 flex-wrap">
-          <span className="text-[13px] text-[#f3ca82]">{t.hagsFixBanner}</span>
-          <button
-            type="button"
-            onClick={() => {
+        {/* Quiet Windows HAGS notice bar (shown ONLY on NVIDIA RTX when HAGS is off) */}
+        {boot.system.gpuFamily === "nvidiaRtx" &&
+          boot.system.hags === "disabled" && (
+            <div className="px-8 py-2.5 bg-[var(--bg-surface)] border-b border-white/[0.075] flex items-center justify-between gap-4 flex-wrap">
+              <div className="flex items-center gap-2.5 text-[13px] text-[#ededee]">
+                <span className="w-[7px] h-[7px] rounded-full bg-[#d49b4b] shrink-0" />
+                <span>{t.hagsFixBanner}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  api.openHagsSettings().catch((e) => pushToast("err", String(e)));
+                }}
+                className="h-7 px-3 rounded-lg bg-[var(--bg-raised)] hover:bg-[#2a2a30] border border-white/[0.14] text-[#ededee] text-[12px] font-medium cursor-pointer shrink-0"
+              >
+                {t.hagsFixButton}
+              </button>
+            </div>
+          )}
+
+        {/* Shown ONLY on first-ever launch while silently fetching engine in background */}
+        {!activePackage && syncingEngine && (
+          <div className="px-8 py-2.5 bg-[var(--bg-surface)] border-b border-white/[0.075] space-y-2">
+            <div className="text-[13px] text-[#9c9ca5]">
+              {t.engineSyncingHint}
+            </div>
+            {downloadsByTask["engine"] && (
+              <DownloadProgressBar
+                t={t}
+                progress={downloadsByTask["engine"]}
+                compact
+              />
+            )}
+          </div>
+        )}
+
+        {/* SECTION: Settings Page */}
+        {activeSection === "settings" ? (
+          <SettingsView
+            t={t}
+            lang={lang}
+            initialTab={settingsInitialTab}
+            prefs={uiPrefs}
+            system={boot.system}
+            appVersion={boot.appVersion}
+            appUpdate={appUpdate}
+            checkingUpdate={checkingUpdate}
+            updatingApp={updatingApp}
+            activePackage={activePackage}
+            optiscalerVersion={knownOptiVersion}
+            arabicCount={arabicCatalog?.games?.length ?? 0}
+            customScanDirs={boot.customScanDirs}
+            scanning={scanning}
+            storageInfo={storageInfo}
+            clearingCache={clearingCache}
+            restoringAll={restoringAll}
+            modifiedGamesCount={modifiedGamesCount}
+            syncingAll={syncingAll}
+            onChangePrefs={handleChangePrefs}
+            onSetLang={(next) => void handleSetLang(next)}
+            onAddCustomScanDir={handleAddCustomScanDir}
+            onRemoveCustomScanDir={handleRemoveCustomScanDir}
+            onScanGames={() => void handleScanGames(false)}
+            onOpenHagsSettings={() => {
               api.openHagsSettings().catch((e) => pushToast("err", String(e)));
             }}
-            className="h-7 px-3 rounded-lg bg-[#1a1a1c] hover:bg-[#222225] border border-[#e0a346]/40 text-[#f3ca82] text-[12px] font-medium cursor-pointer shrink-0"
-          >
-            {t.hagsFixButton}
-          </button>
-        </div>
-      )}
-
-      {/* Shown ONLY on first-ever launch while silently fetching engine in background */}
-      {!activePackage && syncingEngine && (
-        <div className="px-6 py-2.5 bg-[#1a1a1c] border-b border-white/[0.08] space-y-2">
-          <div className="text-[13px] text-[#a1a1a6]">
-            {t.engineSyncingHint}
-          </div>
-          {downloadsByTask["engine"] && (
-            <DownloadProgressBar
-              t={t}
-              progress={downloadsByTask["engine"]}
-              compact
-            />
-          )}
-        </div>
-      )}
-
-      {/* SECTION: Dedicated Arabic Patches Catalog Page */}
-      {activeSection === "arabic" ? (
+            onSyncEnginesAndCatalogs={() => void handleSyncAllEnginesAndCatalogs()}
+            onOpenDataFolder={handleOpenFolderSafe}
+            onClearCache={() => void handleClearCache()}
+            onRefreshStorage={() => void loadStorageInfo()}
+            onRestoreAll={() => void handleRestoreAllGames()}
+            onCheckAppUpdate={() => void handleCheckAppUpdate()}
+            onInstallAppUpdate={() => void handleInstallAppUpdate()}
+            onOpenWhatsNew={() => setShowWhatsNew(true)}
+            onOpenExternal={(url) => {
+              api.openExternalUrl(url).catch((e) => pushToast("err", String(e)));
+            }}
+          />
+        ) : activeSection === "arabic" ? (
         <ArabicPatchesView
           t={t}
           lang={lang}
@@ -2372,71 +2647,83 @@ export default function App() {
           optiStatuses={optiStatuses}
           mfgStatuses={mfgStatuses}
           swappedGameIds={swappedGameIds}
+          installedArabic={installedArabic}
+          modStatuses={gameModStatuses}
+          hideBlockedGames={uiPrefs.hideBlockedGames}
           scanning={scanning}
-          restoringAll={restoringAll}
-          hasAnyModified={games.some(
-            (g) =>
-              analyses[g.id]?.installed ||
-              analyses[g.id]?.hasSwappedDlls ||
-              swappedGameIds[g.id] ||
-              optiStatuses[g.id]?.installed ||
-              mfgStatuses[g.id]?.installed
-          )}
-          customScanDirs={boot.customScanDirs}
           onOpenGame={(id) => void handleOpenGame(id)}
+          onLaunchGame={(g) => {
+            api
+              .launchGame(g.exePath, g.id)
+              .catch((e) => pushToast("err", String(e)));
+          }}
           onScanGames={() => void handleScanGames(false)}
           onAddFolder={handlePickFolder}
-          onAddCustomScanDir={handleAddCustomScanDir}
-          onRemoveCustomScanDir={handleRemoveCustomScanDir}
-          onRestoreAll={() => void handleRestoreAllGames()}
         />
       ) : (
-        /* VIEW 2: Game Detail Workspace (Hero Banner + 2 Clean Mode Tabs) */
+        /* VIEW 2: Calm Game Detail Workspace (Crisp Thumbnail Header + Flat Hairline Tabs) */
         <div dir="ltr" className="flex-1 overflow-y-auto">
-          <div dir={lang === "en" ? "ltr" : "rtl"}>
-          {/* Widescreen Game Hero Banner seamlessly masked into canvas */}
-          <div className="relative h-52 w-full bg-[#0f0f10] overflow-hidden border-b border-white/[0.08]">
-            {(selectedArtwork?.heroDataUri || selectedArtwork?.coverDataUri) && (
-              <img
-                src={
-                  selectedArtwork.heroDataUri ??
-                  selectedArtwork.coverDataUri ??
-                  ""
-                }
-                alt=""
-                className={`w-full h-full object-cover object-center ${
-                  isBlocked ? "grayscale-[65%] opacity-35" : "opacity-45"
-                }`}
-              />
-            )}
-            <div className="absolute inset-0 bg-gradient-to-t from-[#141415] via-[#141415]/60 to-[#0f0f10]/40" />
+          <div
+            dir={lang === "en" ? "ltr" : "rtl"}
+            className="max-w-[1120px] mx-auto px-10 py-7 space-y-6"
+          >
+            {/* Breadcrumb */}
+            <div>
+              <button
+                type="button"
+                onClick={() => setActiveGameId(null)}
+                className="inline-flex items-center gap-1.5 text-[12.5px] text-[#71717a] hover:text-[#ededee] transition-colors cursor-pointer"
+              >
+                <ArrowLeft
+                  className="w-3.5 h-3.5 icon-directional"
+                  strokeWidth={1.7}
+                />
+                <span>{t.backToLibrary}</span>
+              </button>
+            </div>
 
-            <div className="absolute inset-0 max-w-[1040px] mx-auto px-8 py-6 flex flex-col justify-between">
-              <div>
-                <button
-                  type="button"
-                  onClick={() => setActiveGameId(null)}
-                  className="inline-flex items-center gap-2 h-8 px-3 rounded-lg bg-[#141415]/75 hover:bg-[#141415] border border-white/[0.12] text-[13px] font-medium text-[#ededed] transition-colors cursor-pointer"
-                >
-                  <ArrowLeft
-                    className="w-4 h-4 icon-directional"
-                    strokeWidth={1.6}
-                  />
-                  <span>{t.backToLibrary}</span>
-                </button>
-              </div>
+            {/* Clean Crisp Thumbnail Game Header (ZERO muddy banner wash!) */}
+            <header className="flex items-center justify-between gap-5 flex-wrap pb-2">
+              <div className="flex items-center gap-4 min-w-0">
+                {(selectedArtwork?.coverDataUri ||
+                  selectedArtwork?.heroDataUri) && (
+                  <div className="w-[108px] h-[50px] rounded-[7px] overflow-hidden border border-white/[0.14] bg-[#0c0c0e] shrink-0">
+                    <img
+                      src={
+                        selectedArtwork.coverDataUri ??
+                        selectedArtwork.heroDataUri ??
+                        ""
+                      }
+                      alt=""
+                      className={`w-full h-full object-cover ${
+                        isBlocked ? "grayscale-[65%] opacity-70" : ""
+                      }`}
+                    />
+                  </div>
+                )}
 
-              <div className="flex items-end justify-between gap-4 flex-wrap">
-                <div className="space-y-1">
-                  <h1 className="text-[28px] font-semibold leading-[1.25] text-[#ededed]">
+                <div className="min-w-0 space-y-0.5">
+                  <h1 className="text-[22px] font-semibold leading-[1.25] text-[#ededee] truncate">
                     <bdi>{selectedGame.name}</bdi>
                   </h1>
-                  <div className="flex items-center gap-2.5 text-[14px] text-[#a1a1a6]">
-                    <span>
+                  <div className="flex items-center gap-2 text-[12.5px] text-[#71717a] flex-wrap">
+                    <span className="font-mono-data">
                       {t.sourceLabels[selectedGame.source] ??
                         selectedGame.source}
                     </span>
-                    <span className="text-white/20">•</span>
+                    {selectedAnalysis && (
+                      <>
+                        <span>·</span>
+                        <span className="font-mono-data">
+                          {selectedAnalysis.graphicsApi === "d3d12"
+                            ? "DirectX 12"
+                            : selectedAnalysis.graphicsApi === "vulkanOnly"
+                              ? "Vulkan"
+                              : "Auto"}
+                        </span>
+                      </>
+                    )}
+                    <span>·</span>
                     {isBlocked ? (
                       <span className="text-[#f29ca0]">{t.blockedBadge}</span>
                     ) : selectedAnalysis?.installed ||
@@ -2454,124 +2741,128 @@ export default function App() {
                     )}
                   </div>
                 </div>
-
-                <div className="flex items-center gap-2">
-                  {selectedGame.source === "manual" && (
-                    <button
-                      type="button"
-                      disabled={busyAction !== null}
-                      onClick={() => void handleRemoveManualGame()}
-                      className="h-9 px-3 rounded-lg bg-[#141415]/80 hover:bg-[#e5484d]/20 disabled:opacity-45 border border-[#e5484d]/35 text-[13px] font-medium text-[#f29ca0] flex items-center gap-1.5 transition-colors cursor-pointer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" strokeWidth={1.6} />
-                      <span>{t.removeGame}</span>
-                    </button>
-                  )}
-
-                  {!isBlocked &&
-                    (selectedAnalysis?.installed ||
-                      (activeGameId && mfgStatuses[activeGameId]?.installed) ||
-                      (activeGameId && optiStatuses[activeGameId]?.installed)) &&
-                    selectedAnalysis && (
-                      <button
-                        type="button"
-                        disabled={busyAction !== null}
-                        onClick={() => void handleLaunchGame()}
-                        className="h-9 px-4 rounded-lg bg-[#ededed] hover:bg-white disabled:opacity-45 text-[#141415] text-[14px] font-medium flex items-center gap-2 transition-colors cursor-pointer"
-                      >
-                        <Play className="w-3.5 h-3.5" strokeWidth={2} />
-                        <span>{t.launchGame}</span>
-                      </button>
-                    )}
-                </div>
               </div>
-            </div>
-          </div>
 
-          {/* Detail Body */}
-          <div className="max-w-[1040px] mx-auto px-8 py-7 space-y-7">
-            {isBlocked ? (
-              /* Editorial Anti-Cheat Lock Notice (calm, zero icon clutter) */
-              <section className="max-w-xl space-y-4">
-                <h2 className="text-[20px] font-medium text-[#ededed]">
-                  {t.antiCheatBlockedTitle}
-                </h2>
-                <p className="text-[15px] text-[#a1a1a6] leading-[1.75]">
-                  {t.antiCheatBlockedBody}
-                </p>
-                {blockedNames.length > 0 && (
-                  <div className="pt-2 flex items-center gap-2.5 flex-wrap">
-                    <span className="text-[13px] text-[#7e7e85]">
-                      {t.antiCheatDetectedLabel}:
-                    </span>
-                    {blockedNames.map((name) => (
-                      <bdi
-                        key={name}
-                        dir="ltr"
-                        className="font-mono-data text-[13px] px-2.5 py-0.5 rounded-md bg-[#e5484d]/12 border border-[#e5484d]/35 text-[#f29ca0]"
-                      >
-                        {name}
-                      </bdi>
-                    ))}
-                  </div>
+              <div className="flex items-center gap-2 shrink-0">
+                {selectedGame.source === "manual" && (
+                  <button
+                    type="button"
+                    disabled={busyAction !== null}
+                    onClick={() => void handleRemoveManualGame()}
+                    className="h-[34px] px-3 rounded-lg bg-transparent hover:bg-[#e5484d]/12 disabled:opacity-45 border border-[#e5484d]/32 text-[12.5px] font-medium text-[#f29ca0] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" strokeWidth={1.6} />
+                    <span>{t.removeGame}</span>
+                  </button>
                 )}
-                <p className="text-[13px] text-[#7e7e85] pt-2 border-t border-white/[0.08]">
-                  {t.antiCheatSafeNote}
-                </p>
-              </section>
-            ) : !selectedAnalysis ? (
-              <div className="py-10 text-[14px] text-[#a1a1a6]">...</div>
-            ) : (
-              <>
-                {/* Persistent Story/Offline Warning for Hybrid Games (e.g. GTA V, Elden Ring) */}
-                {isHybrid && (
-                  <div className="px-4 py-3.5 rounded-xl bg-[#1a1a1c] border border-[#e0a346]/30 space-y-1.5">
-                    <div className="flex items-baseline justify-between gap-3 flex-wrap">
-                      <span className="text-[14px] font-medium text-[#e0a346]">
-                        {t.hybridWarningTitle}
-                      </span>
-                      {blockedNames.length > 0 && (
-                        <bdi
-                          dir="ltr"
-                          className="font-mono-data text-[12px] text-[#a1a1a6]"
-                        >
-                          {blockedNames.join(" / ")}
-                        </bdi>
-                      )}
-                    </div>
-                    <p className="text-[13px] text-[#ededed]/85 leading-[1.7]">
-                      {t.hybridWarningBody}
+
+                {selectedAnalysis && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleOpenFolderSafe(selectedAnalysis.exeDir)
+                    }
+                    className="h-[34px] px-3 rounded-lg bg-transparent hover:bg-white/[0.04] border border-white/[0.14] text-[12.5px] font-medium text-[#9c9ca5] hover:text-[#ededee] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <FolderOpen className="w-3.5 h-3.5" strokeWidth={1.6} />
+                    <span>{t.openFolder}</span>
+                  </button>
+                )}
+
+                {!isBlocked && selectedAnalysis && (
+                  <button
+                    type="button"
+                    disabled={busyAction !== null}
+                    onClick={() => void handleLaunchGame()}
+                    className="h-[34px] px-3.5 rounded-lg bg-[var(--bg-raised)] hover:bg-[#2a2a30] disabled:opacity-45 border border-white/[0.14] text-[#ededee] text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <Play className="w-3.5 h-3.5" strokeWidth={1.9} />
+                    <span>{t.launchGame}</span>
+                  </button>
+                )}
+              </div>
+            </header>
+
+            {/* Detail Body */}
+            <div className="space-y-6">
+              {isBlocked ? (
+                <NoticeBanner tone="danger" title={t.antiCheatBlockedTitle}>
+                  <div className="space-y-3">
+                    <p>{t.antiCheatBlockedBody}</p>
+                    {blockedNames.length > 0 && (
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-[12px] text-[#71717a]">
+                          {t.antiCheatDetectedLabel}:
+                        </span>
+                        {blockedNames.map((name) => (
+                          <bdi
+                            key={name}
+                            dir="ltr"
+                            className="font-mono-data text-[12px] text-[#ededee]"
+                          >
+                            {name}
+                          </bdi>
+                        ))}
+                      </div>
+                    )}
+                    <p className="text-[12.5px] text-[#71717a] pt-2 border-t border-white/[0.075]">
+                      {t.antiCheatSafeNote}
                     </p>
                   </div>
-                )}
-
-                {/* Primary Feature Tabs ordered smartly by GPU */}
-                <div className="flex items-center gap-8 border-b border-white/[0.08] overflow-x-auto">
-                  {(boot.system.gpuFamily === "nvidiaRtx"
-                    ? ([
-                        ["frameGen", t.tabFrameGen],
-                        ["optiscaler", t.tabOptiScaler],
-                        ["swapper", t.tabDlssSwapper],
-                      ] as const)
-                    : ([
-                        ["optiscaler", t.tabOptiScaler],
-                        ["swapper", t.tabDlssSwapper],
-                      ] as const)
-                  ).map(([tabKey, tabLabel]) => (
-                    <button
-                      key={tabKey}
-                      type="button"
-                      onClick={() => setActiveTab(tabKey)}
-                      className={`pb-3 text-[15px] border-b-2 transition-colors cursor-pointer shrink-0 ${
-                        activeTab === tabKey
-                          ? "border-[#76b900] text-[#ededed] font-semibold"
-                          : "border-transparent text-[#a1a1a6] hover:text-[#ededed]"
-                      }`}
+                </NoticeBanner>
+              ) : !selectedAnalysis ? (
+                <div className="py-10 text-[14px] text-[#9c9ca5]">...</div>
+              ) : (
+                <>
+                  {/* Persistent Story/Offline Warning for Hybrid Games */}
+                  {isHybrid && (
+                    <NoticeBanner
+                      tone="warn"
+                      title={
+                        <>
+                          {t.hybridWarningTitle}
+                          {blockedNames.length > 0 && (
+                            <bdi
+                              dir="ltr"
+                              className="font-mono-data text-[12px] text-[#71717a] ms-2"
+                            >
+                              ({blockedNames.join(" / ")})
+                            </bdi>
+                          )}
+                        </>
+                      }
                     >
-                      <bdi>{tabLabel}</bdi>
-                    </button>
-                  ))}
-                </div>
+                      {t.hybridWarningBody}
+                    </NoticeBanner>
+                  )}
+
+                  {/* Primary Feature Tabs */}
+                  <div className="flex items-center gap-7 border-b border-white/[0.075] overflow-x-auto">
+                    {(boot.system.gpuFamily === "nvidiaRtx"
+                      ? ([
+                          ["frameGen", t.tabFrameGen],
+                          ["optiscaler", t.tabOptiScaler],
+                          ["swapper", t.tabDlssSwapper],
+                        ] as const)
+                      : ([
+                          ["optiscaler", t.tabOptiScaler],
+                          ["swapper", t.tabDlssSwapper],
+                        ] as const)
+                    ).map(([tabKey, tabLabel]) => (
+                      <button
+                        key={tabKey}
+                        type="button"
+                        onClick={() => setActiveTab(tabKey)}
+                        className={`pb-3 text-[13.5px] border-b-2 transition-colors cursor-pointer shrink-0 font-medium ${
+                          activeTab === tabKey
+                            ? "border-[#ededee] text-[#ededee]"
+                            : "border-transparent text-[#71717a] hover:text-[#ededee]"
+                        }`}
+                      >
+                        <bdi>{tabLabel}</bdi>
+                      </button>
+                    ))}
+                  </div>
 
                 {activeTab === "optiscaler" ? (
                   <OptiScalerTab
@@ -2650,57 +2941,52 @@ export default function App() {
 
                       {/* Native Frame Generation Requirement + RTX 2000/3000 Unlock Notice */}
                       {selectedAnalysis.dlssgGeneration === "notFound" ? (
-                        <div className="p-4 rounded-xl bg-[#1a1a1c] border border-[#e0a346]/35 space-y-1.5">
-                          <div className="text-[14px] font-medium text-[#e0a346]">
-                            {t.fgNotFoundWarningTitle}
-                          </div>
-                          <p className="text-[13px] text-[#ededed]/85 leading-[1.7]">
-                            {t.fgNotFoundWarningBody}
-                          </p>
-                        </div>
+                        <NoticeBanner
+                          tone="warn"
+                          title={t.fgNotFoundWarningTitle}
+                          actionLabel={t.openOptiScalerAction}
+                          onAction={() => setActiveTab("optiscaler")}
+                        >
+                          {t.fgNotFoundWarningBody}
+                        </NoticeBanner>
                       ) : (
-                        <div className="px-4 py-3.5 rounded-xl bg-[#1a1a1c] border border-white/[0.08] space-y-1">
-                          <div className="text-[13px] font-medium text-[#ededed]">
-                            {t.fgNativeRequirementTitle}
-                          </div>
-                          <p className="text-[13px] text-[#a1a1a6] leading-[1.7]">
-                            {t.fgNativeRequirementBody}
-                          </p>
-                        </div>
+                        <NoticeBanner
+                          tone="info"
+                          variant="flat"
+                          title={t.fgNativeRequirementTitle}
+                        >
+                          {t.fgNativeRequirementBody}
+                        </NoticeBanner>
                       )}
 
                       {selectedAnalysis.dlssgGeneration === "genA" && (
-                        <div className="p-4 rounded-xl bg-[#1a1a1c] border border-[#e0a346]/35 space-y-3">
-                          <p className="text-[14px] text-[#e9c486] leading-[1.65]">
-                            {t.genAUpgradeNote}
-                          </p>
+                        <NoticeBanner tone="warn" title={t.genAUpgradeNote}>
                           {selectedAnalysis.dlssgPath &&
                             !selectedAnalysis.installed && (
-                              <label className="flex items-center gap-2.5 text-[14px] text-[#ededed] cursor-pointer">
-                                <input
-                                  type="checkbox"
+                              <div className="flex items-center justify-between gap-4 pt-2">
+                                <span className="text-[#ededee]">
+                                  {t.genAUpgradeToggle}
+                                </span>
+                                <ToggleSwitch
                                   checked={upgradeGenARuntime}
-                                  onChange={(e) =>
-                                    setUpgradeGenARuntime(e.target.checked)
-                                  }
-                                  className="accent-[#76b900] w-4 h-4"
+                                  onChange={setUpgradeGenARuntime}
+                                  ariaLabel={t.genAUpgradeToggle}
                                 />
-                                <span>{t.genAUpgradeToggle}</span>
-                              </label>
+                              </div>
                             )}
-                        </div>
+                        </NoticeBanner>
                       )}
 
                       {selectedAnalysis.graphicsApi === "vulkanOnly" && (
-                        <p className="text-[14px] text-[#e9c486]">
+                        <NoticeBanner tone="warn" variant="flat">
                           {t.vulkanWarning}
-                        </p>
+                        </NoticeBanner>
                       )}
 
                       {selectedAnalysis.legacyProxies.length > 0 && (
-                        <p className="text-[14px] text-[#e9c486]">
+                        <NoticeBanner tone="info" variant="flat">
                           {t.legacyCleanupNotice}
-                        </p>
+                        </NoticeBanner>
                       )}
 
                       {/* RTX 5000 Native Driver Multi-Frame Gen Override */}
@@ -2892,8 +3178,8 @@ export default function App() {
                       />
                     </div>
 
-                    {/* Side Action & Summary Rail (asymmetric balance) */}
-                    <aside className="rounded-xl bg-[#1a1a1c] border border-white/[0.08] p-5 space-y-5 lg:sticky lg:top-6">
+                    {/* Side Action & Summary Rail (quiet neutral styling) */}
+                    <aside className="rounded-[11px] bg-[var(--bg-surface)] border border-white/[0.075] p-[18px] space-y-4 lg:sticky lg:top-6">
                       <div className="space-y-2.5">
                         <button
                           type="button"
@@ -2902,7 +3188,7 @@ export default function App() {
                             (!selectedProxy && !selectedAnalysis.installed)
                           }
                           onClick={handlePrimaryAction}
-                          className="w-full h-11 rounded-xl bg-[#76b900] hover:bg-[#85cf00] disabled:opacity-45 text-[#0c1106] font-semibold text-[15px] transition-colors cursor-pointer"
+                          className="w-full h-10 rounded-lg bg-[#e2e2e6] hover:bg-white disabled:opacity-45 text-[#121214] font-semibold text-[13.5px] transition-colors cursor-pointer"
                         >
                           {busyAction === "install"
                             ? t.installing
@@ -2991,12 +3277,13 @@ export default function App() {
                     </aside>
                   </div>
                 )}
-              </>
-            )}
-          </div>
+                </>
+              )}
+            </div>
           </div>
         </div>
       )}
+      </div>
 
       {/* Drag & Drop Overlay */}
       {dragging &&

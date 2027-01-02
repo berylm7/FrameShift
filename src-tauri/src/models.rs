@@ -905,3 +905,12 @@ pub struct CommunityAnnouncement {
     #[serde(default)]
     pub action_url: Option<String>,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StorageInfo {
+    pub data_dir: String,
+    pub backups_bytes: u64,
+    pub cache_bytes: u64,
+    pub defender_available: bool,
+}
